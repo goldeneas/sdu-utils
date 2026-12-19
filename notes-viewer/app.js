@@ -4,7 +4,6 @@
   const MANIFEST_URL = "notes/manifest.json";
   const SIDEBAR_KEY = "notes-viewer:sidebar";
   const MOBILE_QUERY = "(max-width: 1199px)";
-  const WORDS_PER_MINUTE = 210;
   const BASE_URL = new URL("./", document.currentScript.src).href;
 
   const els = {
@@ -20,7 +19,6 @@
     topbarTitle: document.getElementById("topbar-title"),
     printButton: document.getElementById("print-button"),
     noteView: document.getElementById("note-view"),
-    progress: document.getElementById("reading-progress"),
     status: document.getElementById("viewer-status")
   };
 
@@ -35,21 +33,8 @@
     sidebarOpen: false,
     manifestRequest: 0,
     noteRequest: 0,
-    markdownCache: new Map(),
-    headingEls: [],
-    scrollFrame: 0
+    markdownCache: new Map()
   };
-
-  const longDate = new Intl.DateTimeFormat("en-GB", {
-    day: "numeric",
-    month: "long",
-    year: "numeric"
-  });
-  const shortDate = new Intl.DateTimeFormat("en-GB", {
-    day: "numeric",
-    month: "short",
-    year: "numeric"
-  });
 
   function element(tag, className, text) {
     const node = document.createElement(tag);
@@ -173,16 +158,6 @@
     return Number.isNaN(date.getTime()) ? null : date;
   }
 
-  function formatLongDate(value) {
-    const date = parseDate(value);
-    return date ? longDate.format(date) : "";
-  }
-
-  function formatShortDate(value) {
-    const date = parseDate(value);
-    return date ? shortDate.format(date) : "";
-  }
-
   function resolveNoteUrl(file) {
     if (typeof file !== "string" || !file.trim()) return null;
     try {
@@ -275,8 +250,6 @@
     if (note.id === state.activeId) link.setAttribute("aria-current", "page");
 
     link.append(element("span", "note-link-title", note.title));
-    const date = formatShortDate(note.date);
-    if (date) link.append(element("span", "note-link-date", date));
     return link;
   }
 
@@ -303,9 +276,7 @@
 
       const section = element("section", "course-group");
       const heading = element("h2", "course-heading");
-      const dot = element("span", "course-dot");
-      dot.setAttribute("aria-hidden", "true");
-      heading.append(dot, document.createTextNode(group.course), element("span", "course-count", String(visibleNotes.length)));
+      heading.append(document.createTextNode(group.course));
 
       const list = element("ul", "notes-list");
       visibleNotes.forEach((note) => {
@@ -402,35 +373,17 @@
     return slug || "section";
   }
 
-  function headingLabel(heading) {
-    const clone = heading.cloneNode(true);
-    clone.querySelectorAll(".katex-mathml").forEach((node) => node.remove());
-    return clone.textContent.replace(/\s+/g, " ").trim() || "Section";
-  }
-
-  function buildToc(article) {
-    const headings = Array.from(article.querySelectorAll("h2, h3"));
-    state.headingEls = headings;
-    const fragment = document.createDocumentFragment();
+  function addHeadingIds(article) {
     const usedSlugs = new Map();
-
-    headings.forEach((heading) => {
-      const label = headingLabel(heading);
+    article.querySelectorAll("h2, h3").forEach((heading) => {
+      const clone = heading.cloneNode(true);
+      clone.querySelectorAll(".katex-mathml").forEach((node) => node.remove());
+      const label = clone.textContent.replace(/\s+/g, " ").trim() || "Section";
       const base = slugifyHeading(label);
       const count = usedSlugs.get(base) || 0;
       usedSlugs.set(base, count + 1);
-      const slug = count ? `${base}-${count + 1}` : base;
-      heading.id = slug;
-
-      const item = element("li", heading.tagName === "H2" ? "toc-level-2" : "toc-level-3");
-      const link = element("a", "", label);
-      link.href = `#${slug}`;
-      link.dataset.tocTarget = slug;
-      item.append(link);
-      fragment.append(item);
+      heading.id = count ? `${base}-${count + 1}` : base;
     });
-
-    return { fragment, count: headings.length };
   }
 
   async function copyText(text) {
@@ -517,18 +470,7 @@
     });
   }
 
-  function estimateReadingTime(markdown) {
-    const prose = markdown
-      .replace(/```[\s\S]*?```/g, " ")
-      .replace(/\$\$[\s\S]*?\$\$/g, " ")
-      .replace(/\$[^$\n]+\$/g, " ")
-      .replace(/[#>*_`~|[\]()!-]/g, " ");
-    const words = prose.trim().split(/\s+/).filter((word) => /[\p{L}\p{N}]/u.test(word));
-    return Math.max(1, Math.ceil(words.length / WORDS_PER_MINUTE));
-  }
-
   function renderNote(note, markdown) {
-    state.headingEls = [];
     state.renderedId = note.id;
     els.noteView.setAttribute("aria-busy", "false");
     els.noteView.classList.remove("is-loading");
@@ -548,17 +490,6 @@
     title.id = "note-title";
     title.tabIndex = -1;
     header.append(title);
-    if (note.summary) header.append(element("p", "note-summary", note.summary));
-
-    const meta = element("div", "note-meta");
-    const dateText = formatLongDate(note.date);
-    if (dateText) {
-      const time = element("time", "", dateText);
-      time.dateTime = note.date;
-      meta.append(time, element("span", "note-meta-dot"));
-    }
-    meta.append(element("span", "", `${estimateReadingTime(markdown)} min read`));
-    header.append(meta);
 
     const article = element("article", "prose");
     article.id = "note-content";
@@ -567,41 +498,18 @@
       article.append(element("p", "", "This note is empty."));
     }
 
-    const toc = buildToc(article);
+    addHeadingIds(article);
     enhanceContent(article);
-
-    let tocMobile = null;
-    let tocRail = null;
-    if (toc.count) {
-      tocMobile = element("details", "toc-mobile");
-      tocMobile.append(element("summary", "", "On this page"));
-      const mobileList = element("ul", "toc-list");
-      mobileList.append(toc.fragment.cloneNode(true));
-      tocMobile.append(mobileList);
-
-      tocRail = element("aside", "toc-rail");
-      tocRail.setAttribute("aria-label", "On this page");
-      tocRail.append(element("p", "toc-rail-label", "On this page"));
-      const railList = element("ul", "toc-list");
-      railList.append(toc.fragment.cloneNode(true));
-      tocRail.append(railList);
-    }
 
     const readingGrid = element("div", "reading-grid");
     readingGrid.append(article);
-    if (tocRail) readingGrid.append(tocRail);
-
-    const footer = element("footer", "note-footer");
-    if (note.tags.length) {
-      const tags = element("div", "note-tags");
-      note.tags.forEach((tag) => tags.append(element("span", "note-tag", tag)));
-      footer.append(tags);
-    }
 
     const index = state.notes.findIndex((candidate) => candidate.id === note.id);
     const previous = index > 0 ? state.notes[index - 1] : null;
     const next = index >= 0 && index < state.notes.length - 1 ? state.notes[index + 1] : null;
+    let footer = null;
     if (previous || next) {
+      footer = element("footer", "note-footer");
       const pagination = element("nav", "note-pagination");
       pagination.setAttribute("aria-label", "More notes");
       if (previous) pagination.append(createPaginationLink(previous, "Previous note", false));
@@ -609,17 +517,14 @@
       footer.append(pagination);
     }
 
-    els.noteView.append(header);
-    if (tocMobile) els.noteView.append(tocMobile);
-    els.noteView.append(readingGrid, footer);
+    els.noteView.append(header, readingGrid);
+    if (footer) els.noteView.append(footer);
 
     setTopbar(note);
     els.printButton.disabled = false;
     document.title = `${note.title} — Lecture notes`;
     els.status.textContent = `${note.title} opened.`;
     updateActiveNavigation();
-    updateReadingProgress();
-    updateActiveHeading();
   }
 
   function createPaginationLink(note, kicker, isNext) {
@@ -724,7 +629,6 @@
         window.requestAnimationFrame(scrollToLocationHash);
       } else {
         scrollToTopInstantly();
-        window.requestAnimationFrame(updateReadingProgress);
       }
       if (focusHeading) {
         window.requestAnimationFrame(focusNoteTitle);
@@ -735,43 +639,6 @@
     }
   }
 
-  function updateReadingProgress() {
-    const root = document.documentElement;
-    const maxScroll = root.scrollHeight - window.innerHeight;
-    const progress = maxScroll > 0 ? Math.min(1, Math.max(0, window.scrollY / maxScroll)) : 0;
-    els.progress.style.transform = `scaleX(${progress})`;
-  }
-
-  function updateActiveHeading() {
-    if (!state.headingEls.length) return;
-    const topbarHeight =
-      parseFloat(window.getComputedStyle(document.documentElement).getPropertyValue("--topbar-height")) || 68;
-    const threshold = topbarHeight + 32;
-    let activeId = "";
-    state.headingEls.forEach((heading) => {
-      if (heading.getBoundingClientRect().top <= threshold) activeId = heading.id;
-    });
-    const root = document.documentElement;
-    if (window.innerHeight + window.scrollY >= root.scrollHeight - 4) {
-      activeId = state.headingEls[state.headingEls.length - 1].id;
-    }
-    els.noteView.querySelectorAll("[data-toc-target]").forEach((link) => {
-      const isActive = link.dataset.tocTarget === activeId;
-      link.classList.toggle("is-active", isActive);
-      if (isActive) link.setAttribute("aria-current", "location");
-      else link.removeAttribute("aria-current");
-    });
-  }
-
-  function scheduleScrollUpdate() {
-    if (state.scrollFrame) return;
-    state.scrollFrame = window.requestAnimationFrame(() => {
-      state.scrollFrame = 0;
-      updateReadingProgress();
-      updateActiveHeading();
-    });
-  }
-
   async function loadManifest() {
     const request = ++state.manifestRequest;
     ++state.noteRequest;
@@ -780,7 +647,6 @@
     state.groups = [];
     state.activeId = null;
     state.renderedId = null;
-    state.headingEls = [];
     state.markdownCache.clear();
     state.query = "";
     els.search.value = "";
@@ -935,11 +801,6 @@
       trapDrawerFocus(event);
     });
 
-    window.addEventListener("scroll", scheduleScrollUpdate, { passive: true });
-    window.addEventListener("resize", scheduleScrollUpdate);
-    window.addEventListener("hashchange", () => {
-      window.requestAnimationFrame(updateActiveHeading);
-    });
   }
 
   if (typeof window.markedKatex === "function" && window.marked && window.katex) {

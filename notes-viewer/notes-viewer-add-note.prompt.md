@@ -1,8 +1,14 @@
 # Prompt: Add a lecture note to notes-viewer
 
+The user wants you to read all the filed in this workspace. They are all either pdf or markdown files, coming from university lectures' slides and/or the user's notes on them. They don't want to lose any information, and they don't want to gain any extra information. They need a clean merge; you are allowed to move sections around to make it easier to understand if needed.
+
+Do not add anything extra yourself.
+
 You are helping add a university lecture note to the `notes-viewer` module. The viewer is a static site: a Markdown file supplies the note body, local image files supply any pictures, and an entry in `notes-viewer/notes/manifest.json` makes the note appear in the sidebar. No build step is required.
 
 Use the lecture material, course, title, date, and images supplied by the user. If a detail is missing, derive it from the source when that is safe; do not invent a date or a source fact. Ask only when a missing detail blocks the task.
+
+You should also include images from the PDFs in the final markdown.
 
 ## Files to create and update
 

@@ -1,7 +1,6 @@
 import http.server
 import json
 import os
-import re
 import socketserver
 import threading
 import unittest
@@ -48,7 +47,7 @@ class StaticSiteTests(unittest.TestCase):
     def test_viewer_assets_are_local_and_present(self):
         index = (MODULE / "index.html").read_text(encoding="utf-8")
         self.assertNotRegex(index, r'(?:src|href)="https?://')
-        self.assertIn('content="light"', index)
+        self.assertIn('content="dark"', index)
         self.assertIn("default-src 'self'", index)
 
         assets = [
@@ -60,20 +59,23 @@ class StaticSiteTests(unittest.TestCase):
             "vendor/katex/katex.min.js",
             "vendor/katex/katex.min.css",
             "vendor/marked-katex-extension.umd.js",
-            "vendor/fonts/newsreader-latin-wght-normal.woff2",
-            "vendor/fonts/newsreader-latin-wght-italic.woff2",
-            "vendor/fonts/manrope-latin-wght-normal.woff2",
         ]
         styles = (MODULE / "styles.css").read_text(encoding="utf-8")
         for asset in assets:
             self.assertTrue((MODULE / asset).is_file(), asset)
-            if asset.startswith("vendor/fonts/"):
-                self.assertIn(asset, styles)
-            elif asset != "favicon.svg":
+            if asset != "favicon.svg":
                 self.assertIn(asset, index)
 
-        self.assertNotIn("prefers-color-scheme: dark", styles)
         self.assertNotRegex(styles, r"url\(['\"]?https?://")
+        self.assertNotIn("@font-face", styles)
+        self.assertNotIn("Newsreader Variable", styles)
+        self.assertNotIn("Manrope Variable", styles)
+        self.assertIn("color-scheme: dark;", styles)
+        self.assertIn(
+            '--font: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;',
+            styles,
+        )
+        self.assertNotIn("#f5f2ea", styles)
 
     def test_shared_pages_workflow_publishes_and_tests_the_module(self):
         workflow = (ROOT / ".github" / "workflows" / "deploy-pages.yml").read_text(
@@ -212,10 +214,19 @@ if sync_playwright is not None:
             self.assertEqual(page.title(), first["title"] + " — Lecture notes")
             self.assertEqual(page.locator(".note-course").count(), 0)
             self.assertEqual(
+                page.locator(".note-meta, .note-summary, .toc-rail, .toc-mobile").count(),
+                0,
+            )
+            self.assertEqual(
                 page.locator('.note-link[aria-current="page"]').get_attribute("data-note-id"),
                 first["id"],
             )
             self.assertGreater(page.locator(".prose h2").count(), 0)
+            title_style = page.locator(".note-title").evaluate(
+                "node => ({family: getComputedStyle(node).fontFamily, size: parseFloat(getComputedStyle(node).fontSize)})"
+            )
+            self.assertIn("Inter", title_style["family"])
+            self.assertLessEqual(title_style["size"], 32)
             self.assertEqual(errors, [])
 
         def test_sidebar_switches_notes_and_history(self):
@@ -292,27 +303,23 @@ if sync_playwright is not None:
             self.assertEqual(toggle.get_attribute("aria-expanded"), "true")
             self.assertEqual(errors, [])
 
-        def test_toc_jumps_and_deep_links_to_a_heading(self):
-            page, errors = self.open_page(width=1680, height=1000)
+        def test_heading_deep_links(self):
+            page, errors = self.open_page()
             first = self.notes[0]
             self.open_note(page, "?note=" + first["id"])
 
-            toc_link = page.locator(".toc-rail a").first
-            if toc_link.count() == 0:
+            heading = page.locator(".prose h2, .prose h3").first
+            if heading.count() == 0:
                 self.skipTest("the first note has no section headings")
-            self.assertTrue(toc_link.is_visible())
-            target_hash = toc_link.get_attribute("href")
-            toc_link.click()
-            page.wait_for_url(re.compile(re.escape(target_hash) + "$"))
-            expect(toc_link).to_have_attribute("aria-current", "location")
+            heading_id = heading.get_attribute("id")
+            self.assertTrue(heading_id)
 
             page.goto(
-                self.base_url + "?note=" + first["id"] + target_hash,
+                self.base_url + "?note=" + first["id"] + "#" + heading_id,
                 wait_until="networkidle",
             )
             page.wait_for_selector(".note-title")
             page.wait_for_timeout(1000)
-            heading_id = target_hash.lstrip("#")
             heading_top = page.locator("#" + heading_id).evaluate(
                 "node => node.getBoundingClientRect().top"
             )
@@ -323,7 +330,7 @@ if sync_playwright is not None:
             self.assertEqual(errors, [])
 
         def test_markdown_math_tables_tasks_and_code_render(self):
-            page, errors = self.open_page(width=1680, height=1000, clipboard=True)
+            page, errors = self.open_page(clipboard=True)
             fixture_manifest = {
                 "version": 1,
                 "notes": [
@@ -395,9 +402,7 @@ if sync_playwright is not None:
             self.assertEqual(page.locator(".task-list-item").count(), 2)
             self.assertEqual(page.locator(".code-block").count(), 1)
             self.assertEqual(page.locator(".prose blockquote").count(), 1)
-            self.assertEqual(
-                page.locator(".toc-rail a").first.text_content(), "A heading with x2"
-            )
+            self.assertEqual(page.locator("#a-heading-with-x2").count(), 1)
             external = page.locator(".prose a", has_text="Example")
             self.assertEqual(external.get_attribute("target"), "_blank")
             self.assertIn("noopener", external.get_attribute("rel"))
@@ -458,7 +463,7 @@ if sync_playwright is not None:
             self.open_note(page, "?note=" + first["id"])
 
             self.assertEqual(page.locator("#app").get_attribute("data-sidebar"), "closed")
-            self.assertFalse(page.locator(".toc-rail").is_visible())
+            self.assertEqual(page.locator(".toc-rail, .toc-mobile").count(), 0)
             self.assertTrue(
                 page.evaluate(
                     "document.documentElement.scrollWidth === document.documentElement.clientWidth"

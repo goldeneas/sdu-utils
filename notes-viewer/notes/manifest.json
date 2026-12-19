@@ -2,67 +2,13 @@
   "version": 1,
   "notes": [
     {
-      "id": "asymptotic-analysis",
-      "title": "Asymptotic analysis",
-      "course": "Algorithms",
-      "date": "2026-09-08",
-      "summary": "Growth rates, Big-O, and how to read recurrences without losing the plot.",
-      "tags": ["complexity", "big-o", "recurrences"],
-      "file": "notes/asymptotic-analysis.md"
-    },
-    {
-      "id": "graph-traversal",
-      "title": "Graph traversal",
-      "course": "Algorithms",
-      "date": "2026-09-15",
-      "summary": "Breadth-first and depth-first search, and the questions each one is best at answering.",
-      "tags": ["graphs", "bfs", "dfs"],
-      "file": "notes/graph-traversal.md"
-    },
-    {
-      "id": "vector-spaces",
-      "title": "Vector spaces",
-      "course": "Linear algebra",
-      "date": "2026-09-22",
-      "summary": "The rules behind the arrows: subspaces, spanning sets, independence, and dimension.",
-      "tags": ["subspaces", "basis", "dimension"],
-      "file": "notes/vector-spaces.md"
-    },
-    {
-      "id": "eigenvalues-eigenvectors",
-      "title": "Eigenvalues and eigenvectors",
-      "course": "Linear algebra",
+      "id": "scaled-agile-framework-safe",
+      "title": "Scaled Agile Framework (SAFe)",
+      "course": "Advanced Software Engineering Methodology",
       "date": "2026-09-29",
-      "summary": "Directions that a linear map leaves unchanged, and what the characteristic polynomial tells us.",
-      "tags": ["eigenvalues", "diagonalization"],
-      "file": "notes/eigenvalues-eigenvectors.md"
-    },
-    {
-      "id": "random-variables-expectation",
-      "title": "Random variables and expectation",
-      "course": "Probability",
-      "date": "2026-10-06",
-      "summary": "From outcomes to numbers: distributions, expected value, variance, and indicator tricks.",
-      "tags": ["expectation", "variance", "indicators"],
-      "file": "notes/random-variables-expectation.md"
-    },
-    {
-      "id": "law-of-large-numbers",
-      "title": "The law of large numbers",
-      "course": "Probability",
-      "date": "2026-10-13",
-      "summary": "Why averages settle down, what convergence in probability means, and a first look at the CLT.",
-      "tags": ["limits", "convergence", "sampling"],
-      "file": "notes/law-of-large-numbers.md"
-    },
-    {
-      "id": "viewer-test",
-      "title": "Viewer test page",
-      "course": "Viewer test",
-      "date": "2026-12-19",
-      "summary": "A one-page checklist for exercising Markdown, math, tables, code, tasks, and images.",
-      "tags": ["markdown", "math", "images", "checklist"],
-      "file": "notes/viewer-test.md"
+      "summary": "Why scaling Scrum is hard, the roles and layers of SAFe, and how work and planning flow through the ART.",
+      "tags": ["safe", "agile", "scaling", "pi-planning", "portfolio-kanban"],
+      "file": "notes/scaled-agile-framework-safe.md"
     }
   ]
 }
