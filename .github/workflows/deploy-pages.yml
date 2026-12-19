@@ -6,7 +6,6 @@ name: Deploy web apps to GitHub Pages
 #   https://<user>.github.io/sdu-utils/central-canteen/
 #   https://<user>.github.io/sdu-utils/flight-scanner/
 #   https://<user>.github.io/sdu-utils/cv-maker/
-#   https://<user>.github.io/sdu-utils/notes-viewer/
 # GitHub Pages publishes a single artifact per repo, so all modules must be deployed by this one workflow
 # (a second Pages workflow would replace the other module's files).
 
@@ -111,9 +110,6 @@ jobs:
           python -m pip install -r central-canteen/scraper/requirements.txt
           python -m playwright install --with-deps chromium
 
-      - name: Test the notes viewer
-        run: python -m unittest discover -s notes-viewer/tests -v
-
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
@@ -139,8 +135,6 @@ jobs:
           cp -r wise-tram-copier _site/wise-tram-copier
           cp -r flier-summary _site/flier-summary
           cp -r central-canteen _site/central-canteen
-          cp -r notes-viewer _site/notes-viewer
-          rm -rf _site/notes-viewer/tests
           # Only built assets and the regenerated PDF belong on Pages.
           cp -r cv-maker/dist _site/cv-maker
           # Publish only static flight assets; keep the scanner and its config out of Pages.
